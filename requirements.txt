@@ -1,0 +1,16 @@
+# Pin a tree-sitter version that the language pack is known to work with.
+tree-sitter>=0.21
+tree_sitter_language_pack>=0.1
+# Local embeddings (no API key needed).
+sentence-transformers>=2.2
+# Vector index.
+faiss-cpu>=1.7
+# Clone repos.
+GitPython>=3.1
+# LLM calls.
+requests>=2.31
+
+# Web UI.
+fastapi>=0.110
+uvicorn>=0.27
+pydantic>=2.0

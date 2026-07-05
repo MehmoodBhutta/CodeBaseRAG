@@ -1,0 +1,1 @@
+"""Retrieval: semantic + structural search."""

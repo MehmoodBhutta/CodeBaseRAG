@@ -1,0 +1,12 @@
+# Python
+__pycache__/
+*.pyc
+*.pyo
+.venv/
+.env
+
+# Data — never commit a built FAISS index or a cloned repo
+data/
+
+# OS
+.DS_Store

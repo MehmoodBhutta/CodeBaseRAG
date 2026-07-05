@@ -1,0 +1,445 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>codebase-rag</title>
+<style>
+  :root {
+    --bg: #0d1117;
+    --panel: #161b22;
+    --border: #30363d;
+    --text: #e6edf3;
+    --muted: #8b949e;
+    --accent: #58a6ff;
+    --good: #3fb950;
+    --warn: #d29922;
+    --bad: #f85149;
+    --code-bg: #1c2128;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; padding: 0;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif;
+    background: var(--bg); color: var(--text);
+    min-height: 100vh;
+  }
+  .topbar {
+    border-bottom: 1px solid var(--border);
+    padding: 12px 24px;
+    display: flex; align-items: center; justify-content: space-between;
+    background: var(--panel);
+  }
+  .topbar h1 { font-size: 16px; margin: 0; font-weight: 600; }
+  .topbar .meta { font-size: 12px; color: var(--muted); }
+  .topbar .meta .dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 4px; }
+  .topbar .meta .dot.on { background: var(--good); }
+  .topbar .meta .dot.off { background: var(--bad); }
+
+  .container { max-width: 1200px; margin: 0 auto; padding: 24px; }
+  .row { display: grid; grid-template-columns: 320px 1fr; gap: 24px; }
+
+  .panel {
+    background: var(--panel); border: 1px solid var(--border);
+    border-radius: 8px; padding: 16px;
+  }
+  .panel h2 { margin: 0 0 12px 0; font-size: 14px; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: 0.5px; }
+
+  .mode-tabs { display: flex; flex-direction: column; gap: 4px; }
+  .mode-tab {
+    background: transparent; border: 1px solid var(--border);
+    color: var(--text); padding: 8px 12px; border-radius: 6px;
+    cursor: pointer; font-size: 13px; text-align: left;
+    transition: all 0.15s;
+  }
+  .mode-tab:hover { background: #1f2630; }
+  .mode-tab.active { background: var(--accent); border-color: var(--accent); color: #0d1117; font-weight: 600; }
+  .mode-tab .desc { display: block; font-size: 11px; color: var(--muted); margin-top: 2px; font-weight: normal; }
+  .mode-tab.active .desc { color: #0d1117; opacity: 0.7; }
+
+  .repos { margin-top: 16px; }
+  .repos h2 { margin-top: 0; }
+  .repo-item {
+    padding: 8px; border: 1px solid var(--border); border-radius: 4px;
+    margin-bottom: 4px; font-size: 12px; cursor: pointer;
+    transition: background 0.15s;
+  }
+  .repo-item:hover { background: #1f2630; }
+  .repo-item.selected { border-color: var(--accent); background: #1f2630; }
+  .repo-item .name { font-weight: 600; }
+  .repo-item .chunks { color: var(--muted); font-size: 11px; }
+
+  .form-row { margin-bottom: 12px; }
+  .form-row label { display: block; font-size: 12px; color: var(--muted); margin-bottom: 4px; }
+  .form-row input, .form-row textarea {
+    width: 100%; background: var(--code-bg); border: 1px solid var(--border);
+    color: var(--text); padding: 8px 10px; border-radius: 4px; font-size: 13px;
+    font-family: inherit;
+  }
+  .form-row textarea { font-family: "SF Mono", Menlo, Consolas, monospace; font-size: 12px; min-height: 100px; resize: vertical; }
+  .form-row input:focus, .form-row textarea:focus { outline: none; border-color: var(--accent); }
+
+  .actions { display: flex; gap: 8px; margin-top: 16px; }
+  button.btn {
+    background: var(--accent); color: #0d1117; border: none;
+    padding: 8px 16px; border-radius: 4px; cursor: pointer; font-size: 13px; font-weight: 600;
+  }
+  button.btn:hover { background: #79b8ff; }
+  button.btn.secondary { background: transparent; color: var(--text); border: 1px solid var(--border); }
+  button.btn.secondary:hover { background: #1f2630; }
+  button.btn:disabled { opacity: 0.5; cursor: not-allowed; }
+
+  .results { min-height: 400px; }
+  .empty { color: var(--muted); font-style: italic; padding: 40px 20px; text-align: center; }
+  .loading { color: var(--muted); padding: 20px; text-align: center; }
+  .error { color: var(--bad); background: #2d1418; border: 1px solid var(--bad); padding: 12px; border-radius: 4px; font-family: monospace; font-size: 12px; white-space: pre-wrap; }
+
+  .answer {
+    background: var(--code-bg); border: 1px solid var(--border);
+    border-radius: 6px; padding: 16px; margin-bottom: 16px;
+    white-space: pre-wrap; font-size: 13px; line-height: 1.6;
+  }
+  .answer h1, .answer h2, .answer h3 { margin-top: 0; }
+  .answer code { background: #0d1117; padding: 1px 4px; border-radius: 2px; font-size: 12px; }
+  .answer pre { background: #0d1117; padding: 8px; border-radius: 4px; overflow-x: auto; }
+
+  details { margin-bottom: 8px; border: 1px solid var(--border); border-radius: 6px; background: var(--code-bg); }
+  details summary {
+    padding: 8px 12px; cursor: pointer; font-size: 12px; color: var(--muted);
+    list-style: none;
+  }
+  details summary::-webkit-details-marker { display: none; }
+  details summary::before { content: "▶ "; font-size: 9px; }
+  details[open] summary::before { content: "▼ "; }
+  details summary .qname { color: var(--text); font-weight: 600; }
+  details summary .file { color: var(--muted); }
+  details .code {
+    padding: 0 12px 12px 12px;
+    font-family: "SF Mono", Menlo, Consolas, monospace; font-size: 11px;
+    overflow-x: auto; white-space: pre; color: var(--text);
+  }
+  details .meta { padding: 0 12px 8px 12px; font-size: 11px; color: var(--muted); }
+
+  .caller-list { padding: 0 12px 8px 12px; font-size: 12px; font-family: monospace; }
+  .caller-list .caller { padding: 4px 0; border-bottom: 1px solid #1c2128; }
+  .caller-list .caller:last-child { border-bottom: none; }
+  .caller-list .file { color: var(--accent); }
+  .caller-list .ctx { color: var(--muted); }
+  .caller-list .text { color: var(--text); }
+
+  .badge { display: inline-block; font-size: 10px; padding: 1px 6px; border-radius: 3px; background: var(--border); color: var(--muted); text-transform: uppercase; margin-left: 4px; }
+
+  .legend { font-size: 11px; color: var(--muted); margin-top: 8px; }
+</style>
+</head>
+<body>
+
+<div class="topbar">
+  <h1>codebase-rag <span style="color: var(--muted); font-weight: normal;">— chat with a GitHub repo</span></h1>
+  <div class="meta" id="health">
+    <span class="dot off" id="health-dot"></span>
+    <span id="health-text">checking...</span>
+  </div>
+</div>
+
+<div class="container">
+  <div class="row">
+    <!-- LEFT COLUMN: mode + repos -->
+    <div>
+      <div class="panel">
+        <h2>Mode</h2>
+        <div class="mode-tabs" id="mode-tabs">
+          <button class="mode-tab active" data-mode="explain">
+            Explain
+            <span class="desc">"How does X work and where is it called from?"</span>
+          </button>
+          <button class="mode-tab" data-mode="bug">
+            Bug Localization
+            <span class="desc">"Where does this error originate?"</span>
+          </button>
+          <button class="mode-tab" data-mode="pr">
+            PR Summary
+            <span class="desc">Summarize a diff + flag blast radius</span>
+          </button>
+          <button class="mode-tab" data-mode="find-callers">
+            Find Callers
+            <span class="desc">Structural call-graph search (no LLM)</span>
+          </button>
+        </div>
+      </div>
+
+      <div class="panel repos">
+        <h2>Indexed Repos</h2>
+        <div id="repo-list">loading...</div>
+        <div class="legend">Click to select. Or paste a URL below to index a new one.</div>
+      </div>
+
+      <div class="panel" style="margin-top: 16px;">
+        <h2>Add a Repo</h2>
+        <div class="form-row">
+          <input type="text" id="new-repo-input" placeholder="https://github.com/user/repo or /local/path">
+        </div>
+        <button class="btn secondary" id="index-btn">Clone + Index</button>
+        <div id="index-status" style="margin-top: 8px; font-size: 12px; color: var(--muted);"></div>
+      </div>
+    </div>
+
+    <!-- RIGHT COLUMN: query + results -->
+    <div>
+      <div class="panel">
+        <h2 id="query-header">Ask a question</h2>
+        <div class="form-row">
+          <label id="repo-label">Repository</label>
+          <input type="text" id="repo-input" placeholder="select a repo on the left, or paste a URL">
+        </div>
+        <div class="form-row" id="question-row">
+          <label>Question</label>
+          <textarea id="question-input" placeholder="e.g. How does requests handle authentication across redirects?"></textarea>
+        </div>
+        <div class="form-row" id="error-row" style="display: none;">
+          <label>Error message or stack trace</label>
+          <textarea id="error-input" placeholder='e.g. AttributeError: &#39;NoneType&#39; object has no attribute &#39;text&#39; at requests/models.py:815'></textarea>
+        </div>
+        <div class="form-row" id="diff-row" style="display: none;">
+          <label>Diff (unified format)</label>
+          <textarea id="diff-input" placeholder="--- a/file.py\n+++ b/file.py\n@@ -1,3 +1,4 @@\n def foo():\n+    new_line()\n     pass"></textarea>
+        </div>
+        <div class="form-row" id="function-row" style="display: none;">
+          <label>Function name</label>
+          <input type="text" id="function-input" placeholder="e.g. send, prepare, merge_environment_settings">
+        </div>
+
+        <div class="actions">
+          <button class="btn" id="run-btn">Run</button>
+          <span style="flex: 1"></span>
+          <span style="font-size: 11px; color: var(--muted); align-self: center;" id="run-meta"></span>
+        </div>
+      </div>
+
+      <div class="panel results" style="margin-top: 16px;">
+        <h2>Results</h2>
+        <div id="results"><div class="empty">Run a query to see results.</div></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+const $ = (id) => document.getElementById(id);
+let currentMode = "explain";
+let selectedRepo = "";
+
+// Mode switching
+const headers = {
+  "explain": "Ask a question",
+  "bug": "Localize a bug",
+  "pr": "Review a PR diff",
+  "find-callers": "Find call sites",
+};
+
+document.querySelectorAll(".mode-tab").forEach(tab => {
+  tab.addEventListener("click", () => {
+    document.querySelectorAll(".mode-tab").forEach(t => t.classList.remove("active"));
+    tab.classList.add("active");
+    currentMode = tab.dataset.mode;
+    $("query-header").textContent = headers[currentMode];
+    $("question-row").style.display = currentMode === "explain" || currentMode === "bug" ? "none" : "none";
+    $("question-row").style.display = currentMode === "explain" ? "" : "none";
+    $("error-row").style.display = currentMode === "bug" ? "" : "none";
+    $("diff-row").style.display = currentMode === "pr" ? "" : "none";
+    $("function-row").style.display = currentMode === "find-callers" ? "" : "none";
+    $("run-meta").textContent = "";
+    $("results").innerHTML = '<div class="empty">Run a query to see results.</div>';
+  });
+});
+
+// Repo list
+async function loadRepos() {
+  try {
+    const r = await fetch("/api/repos");
+    const repos = await r.json();
+    const list = $("repo-list");
+    if (repos.length === 0) {
+      list.innerHTML = '<div style="color: var(--muted); font-size: 12px;">No indexed repos yet.</div>';
+      return;
+    }
+    list.innerHTML = "";
+    repos.forEach(repo => {
+      const div = document.createElement("div");
+      div.className = "repo-item";
+      if (repo.repo === selectedRepo) div.classList.add("selected");
+      div.innerHTML = `<div class="name">${repo.repo}</div><div class="chunks">${repo.chunks} chunks</div>`;
+      div.addEventListener("click", () => {
+        selectedRepo = repo.repo;
+        $("repo-input").value = repo.repo;
+        document.querySelectorAll(".repo-item").forEach(r => r.classList.remove("selected"));
+        div.classList.add("selected");
+      });
+      list.appendChild(div);
+    });
+    if (!selectedRepo && repos.length > 0) {
+      selectedRepo = repos[0].repo;
+      $("repo-input").value = repos[0].repo;
+      document.querySelector(".repo-item")?.classList.add("selected");
+    }
+  } catch (e) {
+    $("repo-list").innerHTML = '<div style="color: var(--bad);">Failed to load repos.</div>';
+  }
+}
+
+// Health
+async function loadHealth() {
+  try {
+    const r = await fetch("/api/health");
+    const h = await r.json();
+    const dot = $("health-dot");
+    const text = $("health-text");
+    if (h.openrouter_key_set) {
+      dot.classList.remove("off"); dot.classList.add("on");
+      text.textContent = `LLM ready · ${h.repos_indexed} repo(s) indexed`;
+    } else {
+      text.textContent = "OPENROUTER_API_KEY not set — explain/bug/pr will fail";
+    }
+  } catch (e) {
+    $("health-text").textContent = "server unreachable";
+  }
+}
+
+// Index new repo
+$("index-btn").addEventListener("click", async () => {
+  const repo = $("new-repo-input").value.trim();
+  if (!repo) return;
+  $("index-btn").disabled = true;
+  $("index-status").textContent = "Cloning + chunking + embedding... (this can take a minute)";
+  try {
+    const r = await fetch("/api/index", {
+      method: "POST",
+      headers: {"Content-Type": "application/json"},
+      body: JSON.stringify({repo, rebuild: false}),
+    });
+    if (!r.ok) {
+      const err = await r.json();
+      $("index-status").textContent = "Error: " + (err.detail || r.statusText);
+    } else {
+      const data = await r.json();
+      $("index-status").textContent = `Done: ${data.chunks} chunks in ${data.elapsed_s}s ${data.cached ? "(cached)" : ""}`;
+      loadRepos();
+      loadHealth();
+    }
+  } catch (e) {
+    $("index-status").textContent = "Error: " + e.message;
+  }
+  $("index-btn").disabled = false;
+});
+
+// Run query
+$("run-btn").addEventListener("click", async () => {
+  const repo = $("repo-input").value.trim();
+  if (!repo) {
+    $("results").innerHTML = '<div class="error">No repo selected. Pick one on the left or paste a URL/path.</div>';
+    return;
+  }
+  let endpoint, body;
+  if (currentMode === "explain") {
+    endpoint = "/api/explain";
+    body = {repo, question: $("question-input").value.trim(), k: 5};
+  } else if (currentMode === "bug") {
+    endpoint = "/api/bug";
+    body = {repo, error: $("error-input").value.trim(), k: 5};
+  } else if (currentMode === "pr") {
+    endpoint = "/api/pr";
+    body = {repo, diff: $("diff-input").value.trim()};
+  } else if (currentMode === "find-callers") {
+    endpoint = "/api/find-callers";
+    body = {repo, function: $("function-input").value.trim()};
+  }
+  $("run-btn").disabled = true;
+  $("results").innerHTML = '<div class="loading">Running...</div>';
+  $("run-meta").textContent = "";
+  const t0 = Date.now();
+  try {
+    const r = await fetch(endpoint, {
+      method: "POST",
+      headers: {"Content-Type": "application/json"},
+      body: JSON.stringify(body),
+    });
+    const data = await r.json();
+    if (!r.ok) {
+      $("results").innerHTML = `<div class="error">${escapeHtml(data.detail || r.statusText)}</div>`;
+    } else {
+      renderResults(data);
+    }
+    $("run-meta").textContent = `${r.status} · ${Date.now() - t0}ms`;
+  } catch (e) {
+    $("results").innerHTML = `<div class="error">${escapeHtml(e.message)}</div>`;
+  }
+  $("run-btn").disabled = false;
+});
+
+function renderResults(data) {
+  if (currentMode === "find-callers") {
+    if (data.count === 0) {
+      $("results").innerHTML = `<div class="empty">No call sites of <code>${escapeHtml(data.function)}</code> found.</div>`;
+      return;
+    }
+    let html = `<div class="answer">Found <strong>${data.count}</strong> call site(s) of <code>${escapeHtml(data.function)}</code>:</div>`;
+    html += '<div class="caller-list">';
+    data.callers.forEach(c => {
+      html += `<div class="caller">
+        <div><span class="file">${escapeHtml(shortPath(c.file))}:${c.line}</span> <span class="ctx">in ${escapeHtml(c.containing_function)}()</span></div>
+        <div class="text">${escapeHtml(c.call_text)}</div>
+      </div>`;
+    });
+    html += '</div>';
+    $("results").innerHTML = html;
+    return;
+  }
+
+  // explain / bug / pr
+  let html = "";
+  if (data.answer) {
+    html += `<div class="answer">${escapeHtml(data.answer).replace(/```(\w*)\n([\s\S]*?)```/g, '<pre><code>$2</code></pre>').replace(/`([^`]+)`/g, '<code>$1</code>')}</div>`;
+  }
+  if (data.sources && data.sources.length > 0) {
+    html += `<div class="answer" style="background: transparent; border-style: dashed;">
+      <h3 style="margin-top: 0; color: var(--muted); font-size: 12px; text-transform: uppercase;">Retrieved chunks (${data.sources.length})</h3>`;
+    data.sources.forEach((s, i) => {
+      html += `<details><summary><span class="qname">${escapeHtml(s.qualified_name || "?")}</span> <span class="file">— ${escapeHtml(shortPath(s.file))} lines ${s.start_line}-${s.end_line}</span></summary><pre class="code">${escapeHtml(s.code)}</pre></details>`;
+    });
+    html += '</div>';
+  }
+  if (data.structural && data.structural.length > 0) {
+    html += `<div class="answer" style="background: transparent; border-style: dashed;">
+      <h3 style="margin-top: 0; color: var(--muted); font-size: 12px; text-transform: uppercase;">Structural call-graph results (${data.structural.length})</h3>`;
+    data.structural.forEach(c => {
+      html += `<div class="caller">
+        <span class="badge">${escapeHtml(c.function)}</span>
+        <span class="file">${escapeHtml(shortPath(c.file))}:${c.line}</span>
+        <span class="ctx">in ${escapeHtml(c.containing_function)}()</span>
+        <div class="text">${escapeHtml(c.call_text)}</div>
+      </div>`;
+    });
+    html += '</div>';
+  }
+  if (!html) html = '<div class="empty">No results.</div>';
+  $("results").innerHTML = html;
+}
+
+function shortPath(p) {
+  if (!p) return "";
+  const parts = p.split("/");
+  if (parts.length <= 3) return p;
+  return ".../" + parts.slice(-3).join("/");
+}
+
+function escapeHtml(s) {
+  if (s == null) return "";
+  return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+}
+
+loadHealth();
+loadRepos();
+</script>
+
+</body>
+</html>
